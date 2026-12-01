@@ -299,8 +299,8 @@ describe('resolver (index-based)', () => {
         config.baseDir
       );
 
+      expect(locations['policy-app.md']).toBeDefined();
       const appSections = locations['policy-app.md'] ?? [];
-      expect(appSections).toBeDefined();
 
       // Check numeric sorting: APP.1 < APP.4 < APP.7
       const app1Index = appSections.indexOf('§APP.1');
@@ -360,6 +360,7 @@ describe('resolver (index-based)', () => {
         config.baseDir
       );
 
+      expect(locations['policy-app.md']).toBeDefined();
       const appSections = locations['policy-app.md'] ?? [];
       expect(appSections).toContain('§APP.4');
       expect(appSections).not.toContain('§APP.4.1'); // Child removed by parent

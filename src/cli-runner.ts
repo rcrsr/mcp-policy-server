@@ -430,6 +430,7 @@ function check(args: string[], cwd: string): CliResult {
  * @param cwd - Working directory for relative file arguments
  * @returns Exit code and output streams
  */
+// oxlint-disable-next-line typescript/consistent-return -- switch is exhaustive over Subcommand; §CLI.2 forbids a default
 export function runCli(argv: string[], cwd: string = process.cwd()): CliResult {
   const parsed = parseArgs(argv);
 
@@ -460,10 +461,6 @@ export function runCli(argv: string[], cwd: string = process.cwd()): CliResult {
         return resolve(args, configPath);
       case 'check':
         return check(args, cwd);
-      default: {
-        const unreachable: never = subcommand;
-        return fail(`Error: Unknown subcommand: ${String(unreachable)}`);
-      }
     }
   } catch (error) {
     return fail(`Error: ${error instanceof Error ? error.message : String(error)}`);

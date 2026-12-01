@@ -532,15 +532,15 @@ export function buildSectionDetails(index: SectionIndex, baseDir: string): Secti
 
   for (const [id, filePath] of index.sectionMap.entries()) {
     const match = SECTION_ID_SPLIT_PATTERN.exec(id);
-    if (!match) {
+    const prefix = match?.[1];
+    const sectionNum = match?.[2];
+    if (prefix === undefined || sectionNum === undefined) {
       console.error(`[ERROR] Section id ${id} does not match expected §PREFIX.NUMBER format`);
       console.error(`  Skipping this section in list-sections output`);
       skipped.push({ id, reason: 'Section id does not match expected §PREFIX.NUMBER format' });
       continue;
     }
 
-    const [, prefix, sectionNum] = match;
-    if (prefix === undefined || sectionNum === undefined) continue;
     if (!sectionsByFile.has(filePath)) {
       sectionsByFile.set(filePath, []);
     }

@@ -220,7 +220,15 @@ export function checkPolicyContent(content: string): CheckResult {
     const sectionMatch = line.match(SECTION_HEADER_PATTERN);
     if (sectionMatch) {
       const [, hashes, prefix, number] = sectionMatch;
-      if (hashes === undefined || prefix === undefined || number === undefined) continue;
+      if (hashes === undefined || prefix === undefined || number === undefined) {
+        issues.push({
+          line: lineNum,
+          severity: 'error',
+          code: 'MALFORMED_SECTION',
+          message: `Malformed section header. Expected format: ## {§PREFIX.NUMBER} or ### {§PREFIX.N.M}`,
+        });
+        continue;
+      }
       const depth = hashes.length;
       const numberParts = number.split('.').map(Number);
       const isSubsection = numberParts.length > 1;

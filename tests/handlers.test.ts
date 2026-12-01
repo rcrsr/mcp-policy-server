@@ -293,7 +293,7 @@ describe('MCP Server Integration', () => {
             indexState
           );
 
-          expect(explicit.content[0]?.text).toBe(first.content[0]?.text);
+          expect(firstText(explicit)).toBe(firstText(first));
         });
 
         test('last chunk has no continuation message', () => {

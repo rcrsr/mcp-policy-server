@@ -31,7 +31,7 @@
     "test:coverage": "vitest run --coverage",
     "check": "npm run check:types && npm run check:lint && npm run check:format && npm run test:coverage && npm run check:deps",
     "check:types": "tsc --noEmit && tsc -p tsconfig.test.json",
-    "check:lint": "oxlint --config .oxlintrc.json src/ tests/",
+    "check:lint": "oxlint --config .oxlintrc.json --deny-warnings src/ tests/",
     "check:format": "oxfmt --check",
     "check:deps": "knip",
     "fix:lint": "oxlint --config .oxlintrc.json --fix src/ tests/",

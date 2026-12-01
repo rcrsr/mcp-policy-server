@@ -466,7 +466,9 @@ interface DigestEntry {
 function firstSentence(lines: string[], headingIndex: number): string {
   const paragraph: string[] = [];
   let inFence = false;
-  for (const line of lines.slice(headingIndex + 1)) {
+  for (let i = headingIndex + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line === undefined) break;
     if (line.startsWith('```')) {
       inFence = !inFence;
       continue;
