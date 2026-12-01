@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Dependency sweep:** `@modelcontextprotocol/sdk` 1.32.2 and refreshed transitive deps (`hono`, `@hono/node-server`, `zod`, `fast-uri`, `ip-address`, `body-parser`, `vite`) close all 24 open Dependabot alerts. `npm audit` reports 0 vulnerabilities.
+
+### Changed
+
+- **Dev dependencies:** `oxfmt` 0.81, `oxlint` 1.96, `knip` 6.49, `vitest` and `@vitest/coverage-v8` 5.1, `lefthook` 2.2, `@types/node` 26.6.11, `rimraf` 6.1.4.
+
 ## [0.8.4] - 2026-10-05
 
 ### Added
