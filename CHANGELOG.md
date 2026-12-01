@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **`cross-spawn` 7.1.2:** The lockfile moves the transitive `cross-spawn` from 7.0.6 to 7.1.2, closing a critical Windows batch-file command injection advisory (Dependabot alert #148). ([#55](https://github.com/rcrsr/mcp-policy-server/pull/55))
+
 ### Changed
 
 - **TypeScript strictness:** `tsconfig.json` adds `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `isolatedModules`, and `lib` ES2023. `.oxlintrc.json` turns on `typeAware` linting, the `suspicious` category as warnings, `reportUnusedDisableDirectives`, and `max-lines` 1000, and `oxlint-tsgolint` joins the dev dependencies. Source and tests are fixed to pass with `--deny-warnings`. `tests/hook-digest.test.ts` splits out of `tests/hook-runner.test.ts` to stay under the line limit. `NodeNext` resolution and `verbatimModuleSyntax: false` stay because the package is CommonJS. ([#54](https://github.com/rcrsr/mcp-policy-server/pull/54))
+
+### Fixed
+
+- **Pre-commit hook:** `lefthook.yml` excludes `package-lock.json` from the `oxfmt` step, so a commit that stages only the lockfile and ignored files no longer fails with "Expected at least one target file". ([#55](https://github.com/rcrsr/mcp-policy-server/pull/55))
 
 ## [0.8.5] - 2026-12-01
 

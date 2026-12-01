@@ -11,6 +11,8 @@ pre-commit:
     oxfmt:
       priority: 1
       glob: '*.{ts,tsx,js,mjs,cjs,json,yaml,yml}'
+      # oxfmt ignores the lockfile and exits 2 when it is the only staged match.
+      exclude: 'package-lock.json'
       run: npx oxfmt {staged_files}
       stage_fixed: true
     oxlint:
