@@ -104,8 +104,9 @@ function extractAllSections(filePath: string): SectionNotation[] {
       (range) => matchPosition >= range.start && matchPosition < range.end
     );
 
-    if (!insideCodeBlock) {
-      sections.push(match[1]);
+    const sectionId = match[1];
+    if (!insideCodeBlock && sectionId !== undefined) {
+      sections.push(sectionId);
     }
   }
 
@@ -531,14 +532,15 @@ export function buildSectionDetails(index: SectionIndex, baseDir: string): Secti
 
   for (const [id, filePath] of index.sectionMap.entries()) {
     const match = SECTION_ID_SPLIT_PATTERN.exec(id);
-    if (!match) {
+    const prefix = match?.[1];
+    const sectionNum = match?.[2];
+    if (prefix === undefined || sectionNum === undefined) {
       console.error(`[ERROR] Section id ${id} does not match expected §PREFIX.NUMBER format`);
       console.error(`  Skipping this section in list-sections output`);
       skipped.push({ id, reason: 'Section id does not match expected §PREFIX.NUMBER format' });
       continue;
     }
 
-    const [, prefix, sectionNum] = match;
     if (!sectionsByFile.has(filePath)) {
       sectionsByFile.set(filePath, []);
     }
@@ -583,7 +585,7 @@ export function buildSectionDetails(index: SectionIndex, baseDir: string): Secti
         const expandedRefs = findEmbeddedReferences(content).flatMap((ref) => expandRange(ref));
         const refs = Array.from(new Set(expandedRefs))
           .filter((r) => r !== id)
-          .sort();
+          .toSorted();
 
         const proforma = isProformaSection(id, proformaIds);
         details.push({
@@ -606,7 +608,7 @@ export function buildSectionDetails(index: SectionIndex, baseDir: string): Secti
     }
   }
 
-  return { details: details.sort((a, b) => a.id.localeCompare(b.id)), skipped };
+  return { details: details.toSorted((a, b) => a.id.localeCompare(b.id)), skipped };
 }
 
 /**
@@ -627,7 +629,7 @@ export function findTaggedSections(ids: SectionNotation[], index: SectionIndex):
   for (const id of ids) {
     let current: string = id;
     while (current.includes('.')) {
-      const file = index.sectionMap.get(current as SectionNotation);
+      const file = index.sectionMap.get(current);
       if (file) files.add(file);
       current = current.substring(0, current.lastIndexOf('.'));
     }
@@ -640,7 +642,8 @@ export function findTaggedSections(ids: SectionNotation[], index: SectionIndex):
       content = fs.readFileSync(file, 'utf8');
     } catch (error) {
       throw new Error(
-        `Failed to read ${file}: ${error instanceof Error ? error.message : String(error)}`
+        `Failed to read ${file}: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error }
       );
     }
     for (const heading of collectSectionHeadings(content.split('\n'))) {

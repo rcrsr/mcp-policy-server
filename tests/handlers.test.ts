@@ -20,6 +20,14 @@ import { ServerConfig } from '../src/config';
 import { initializeIndexState, closeIndexState } from '../src/indexer';
 import { IndexState } from '../src/types';
 
+function firstText(response: { content: { text: string }[] }): string {
+  const item = response.content[0];
+  if (item === undefined) {
+    throw new Error('expected at least one content item');
+  }
+  return item.text;
+}
+
 // Test configuration matching fixture structure
 // baseDir should be the actual policy directory, not the project root
 const FIXTURES_DIR = path.join(__dirname, 'fixtures', 'sample-policies');
@@ -87,16 +95,16 @@ describe('MCP Server Integration', () => {
 
         expect(response.content).toBeDefined();
         expect(response.content.length).toBeGreaterThan(0);
-        expect(response.content[0].type).toBe('text');
-        expect(response.content[0].text).toContain('§TEST.1');
-        expect(response.content[0].text).toContain('First Whole Section');
+        expect(response.content[0]?.type).toBe('text');
+        expect(response.content[0]?.text).toContain('§TEST.1');
+        expect(response.content[0]?.text).toContain('First Whole Section');
       });
 
       test('fetches multiple sections from same file', () => {
         const response = handleFetch({ sections: ['§TEST.1', '§TEST.3'] }, TEST_CONFIG, indexState);
 
-        expect(response.content[0].text).toContain('§TEST.1');
-        expect(response.content[0].text).toContain('§TEST.3');
+        expect(response.content[0]?.text).toContain('§TEST.1');
+        expect(response.content[0]?.text).toContain('§TEST.3');
       });
 
       test('fetches sections from different files', () => {
@@ -106,7 +114,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const text = response.content[0].text;
+        const text = firstText(response);
         expect(text).toContain('§APP.7');
         expect(text).toContain('§SYS.5');
         expect(text).toContain('§META.1');
@@ -115,7 +123,7 @@ describe('MCP Server Integration', () => {
       test('expands range notation', () => {
         const response = handleFetch({ sections: ['§APP.4.1-3'] }, TEST_CONFIG, indexState);
 
-        const text = response.content[0].text;
+        const text = firstText(response);
         expect(text).toContain('§APP.4.1');
         expect(text).toContain('§APP.4.2');
         expect(text).toContain('§APP.4.3');
@@ -124,7 +132,7 @@ describe('MCP Server Integration', () => {
       test('resolves embedded references recursively', () => {
         const response = handleFetch({ sections: ['§TEST.1'] }, TEST_CONFIG, indexState);
 
-        const text = response.content[0].text;
+        const text = firstText(response);
         // TEST.1 references TEST.2 and TEST.3
         expect(text).toContain('§TEST.2');
         expect(text).toContain('§TEST.3');
@@ -164,7 +172,7 @@ describe('MCP Server Integration', () => {
         test('fetches all sections for a prefix', () => {
           const response = handleFetch({ sections: ['§META'] }, TEST_CONFIG, indexState);
 
-          const text = response.content[0].text;
+          const text = firstText(response);
           expect(text).toContain('§META.1');
           expect(text).toContain('§META.2');
         });
@@ -172,7 +180,7 @@ describe('MCP Server Integration', () => {
         test('fetches all sections with hyphenated prefix', () => {
           const response = handleFetch({ sections: ['§APP-HOOK'] }, TEST_CONFIG, indexState);
 
-          const text = response.content[0].text;
+          const text = firstText(response);
           expect(text).toContain('§APP-HOOK.1');
           expect(text).toContain('§APP-HOOK.2');
         });
@@ -180,7 +188,7 @@ describe('MCP Server Integration', () => {
         test('works with mixed prefix-only and specific sections', () => {
           const response = handleFetch({ sections: ['§META', '§TEST.1'] }, TEST_CONFIG, indexState);
 
-          const text = response.content[0].text;
+          const text = firstText(response);
           expect(text).toContain('§META.1');
           expect(text).toContain('§TEST.1');
         });
@@ -197,7 +205,7 @@ describe('MCP Server Integration', () => {
           const response = handleFetch({ sections: ['§TEST.1'] }, TEST_CONFIG, indexState);
 
           expect(response.content.length).toBe(1);
-          expect(response.content[0].text).not.toContain('MORE CHUNKS REQUIRED');
+          expect(response.content[0]?.text).not.toContain('MORE CHUNKS REQUIRED');
         });
 
         test('splits large content into multiple chunks', () => {
@@ -208,8 +216,8 @@ describe('MCP Server Integration', () => {
           );
 
           expect(response.content.length).toBeGreaterThan(1);
-          expect(response.content[1].text).toContain('INCOMPLETE');
-          expect(response.content[1].text).toContain('continuation');
+          expect(response.content[1]?.text).toContain('INCOMPLETE');
+          expect(response.content[1]?.text).toContain('continuation');
         });
 
         test('retrieves subsequent chunks with continuation token', () => {
@@ -223,8 +231,8 @@ describe('MCP Server Integration', () => {
           expect(firstResponse.content.length).toBeGreaterThan(1);
 
           // Extract continuation token from response
-          const continuationMatch = firstResponse.content[1].text.match(/continuation="([^"]+)"/);
-          expect(continuationMatch).not.toBeNull();
+          const continuationMatch = firstResponse.content[1]?.text.match(/continuation="([^"]+)"/);
+          expect(continuationMatch).toBeTruthy();
 
           const continuationToken = continuationMatch![1];
 
@@ -239,8 +247,8 @@ describe('MCP Server Integration', () => {
           );
 
           expect(secondResponse.content).toBeDefined();
-          expect(secondResponse.content[0].text).toBeDefined();
-          expect(secondResponse.content[0].text.length).toBeGreaterThan(0);
+          expect(secondResponse.content[0]?.text).toBeDefined();
+          expect(secondResponse.content[0]?.text.length).toBeGreaterThan(0);
         });
 
         test('throws error for invalid continuation token', () => {
@@ -285,7 +293,7 @@ describe('MCP Server Integration', () => {
             indexState
           );
 
-          expect(explicit.content[0].text).toBe(first.content[0].text);
+          expect(firstText(explicit)).toBe(firstText(first));
         });
 
         test('last chunk has no continuation message', () => {
@@ -308,7 +316,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result['policy-test.md']).toBeDefined();
         expect(result['policy-test.md']).toContain('§TEST.1');
       });
@@ -320,7 +328,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result['policy-test.md']).toBeDefined();
         expect(result['policy-test.md'].length).toBeGreaterThanOrEqual(3);
       });
@@ -332,7 +340,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result['policy-app.md']).toBeDefined();
         expect(result['policy-sys.md']).toBeDefined();
         expect(result['policy-meta.md']).toBeDefined();
@@ -345,7 +353,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result['policy-app.md']).toContain('§APP.4.1');
         expect(result['policy-app.md']).toContain('§APP.4.2');
         expect(result['policy-app.md']).toContain('§APP.4.3');
@@ -358,7 +366,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         const allSections = Object.values(result).flat();
 
         // TEST.1 should trigger recursive resolution
@@ -372,13 +380,14 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         const sections = result['policy-test.md'];
 
         // Verify sections are sorted
         const indices = sections.map((s: string) => {
           const match = s.match(/§TEST\.(\d+)/);
-          return match ? parseInt(match[1], 10) : 0;
+          const digits = match?.[1];
+          return digits === undefined ? 0 : parseInt(digits, 10);
         });
 
         for (let i = 1; i < indices.length; i++) {
@@ -401,7 +410,7 @@ describe('MCP Server Integration', () => {
       test('resolves prefix-only notation to all matching sections', () => {
         const response = handleResolveReferences({ sections: ['§META'] }, TEST_CONFIG, indexState);
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result['policy-meta.md']).toBeDefined();
         expect(result['policy-meta.md']).toContain('§META.1');
         expect(result['policy-meta.md']).toContain('§META.2');
@@ -414,7 +423,7 @@ describe('MCP Server Integration', () => {
       test('extracts all § references from file', () => {
         const response = handleExtractReferences({ file_path: testAgentPath }, TEST_CONFIG);
 
-        const references = JSON.parse(response.content[0].text);
+        const references = JSON.parse(firstText(response));
         expect(Array.isArray(references)).toBe(true);
         expect(references).toContain('§APP.7');
         expect(references).toContain('§SYS.5');
@@ -425,7 +434,7 @@ describe('MCP Server Integration', () => {
       test('expands ranges in extracted references', () => {
         const response = handleExtractReferences({ file_path: testAgentPath }, TEST_CONFIG);
 
-        const references = JSON.parse(response.content[0].text);
+        const references = JSON.parse(firstText(response));
         expect(references).toContain('§APP.4.1');
         expect(references).toContain('§APP.4.2');
         expect(references).toContain('§APP.4.3');
@@ -434,13 +443,13 @@ describe('MCP Server Integration', () => {
       test('returns unique sorted references', () => {
         const response = handleExtractReferences({ file_path: testAgentPath }, TEST_CONFIG);
 
-        const references = JSON.parse(response.content[0].text);
+        const references = JSON.parse(firstText(response));
         const uniqueRefs = Array.from(new Set(references));
 
         expect(references.length).toBe(uniqueRefs.length);
 
         // Verify sorted order
-        const sorted = [...references].sort();
+        const sorted = [...references].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
         expect(references).toEqual(sorted);
       });
 
@@ -449,7 +458,7 @@ describe('MCP Server Integration', () => {
 
         const response = handleExtractReferences({ file_path: emptyFile }, TEST_CONFIG);
 
-        const references = JSON.parse(response.content[0].text);
+        const references = JSON.parse(firstText(response));
         expect(Array.isArray(references)).toBe(true);
         expect(references.length).toBe(0);
       });
@@ -475,7 +484,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result.valid).toBe(true);
         expect(result.checked).toBe(3);
         expect(result.invalid).toEqual([]);
@@ -488,7 +497,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result.valid).toBe(false);
         expect(result.invalid).toContain('§TEST.999');
         expect(result.details.length).toBeGreaterThan(0);
@@ -501,7 +510,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result.valid).toBe(true);
         expect(result.checked).toBe(1);
       });
@@ -514,7 +523,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         // May report duplicate issues in details
         expect(result.checked).toBe(1);
       });
@@ -526,7 +535,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result.valid).toBe(false);
         expect(result.details).toBeDefined();
         expect(result.details.length).toBeGreaterThan(0);
@@ -552,7 +561,7 @@ describe('MCP Server Integration', () => {
           indexState
         );
 
-        const result = JSON.parse(response.content[0].text);
+        const result = JSON.parse(firstText(response));
         expect(result.valid).toBe(true);
         // Note: checked count is the original reference count, not expanded
         expect(result.checked).toBe(1);
@@ -564,16 +573,16 @@ describe('MCP Server Integration', () => {
         const response = handleListSources({}, TEST_CONFIG, indexState);
 
         expect(response.content).toBeDefined();
-        expect(response.content[0].type).toBe('text');
+        expect(response.content[0]?.type).toBe('text');
 
-        const text = response.content[0].text;
+        const text = firstText(response);
         expect(text).toContain('Policy Documentation Files');
         expect(text).toContain('Format');
       });
 
       test('includes configured files list', () => {
         const response = handleListSources({}, TEST_CONFIG, indexState);
-        const text = response.content[0].text;
+        const text = firstText(response);
 
         // Check that policy files are listed
         expect(text).toContain('policy-test.md');
@@ -582,7 +591,7 @@ describe('MCP Server Integration', () => {
 
       test('includes index statistics', () => {
         const response = handleListSources({}, TEST_CONFIG, indexState);
-        const text = response.content[0].text;
+        const text = firstText(response);
 
         expect(text).toContain('Index Statistics');
         expect(text).toContain('Files indexed:');
@@ -593,7 +602,7 @@ describe('MCP Server Integration', () => {
 
       test('includes format documentation', () => {
         const response = handleListSources({}, TEST_CONFIG, indexState);
-        const text = response.content[0].text;
+        const text = firstText(response);
 
         expect(text).toContain('Format');
         expect(text).toContain('§');
@@ -602,7 +611,7 @@ describe('MCP Server Integration', () => {
 
       test('documents section notation', () => {
         const response = handleListSources({}, TEST_CONFIG, indexState);
-        const text = response.content[0].text;
+        const text = firstText(response);
 
         expect(text).toContain('§');
         expect(text).toContain('prefix');
@@ -705,9 +714,9 @@ describe('MCP Server Integration', () => {
         const chunks = chunkContent(content, 10000);
 
         expect(chunks.length).toBe(1);
-        expect(chunks[0].content).toBe(content);
-        expect(chunks[0].hasMore).toBe(false);
-        expect(chunks[0].continuation).toBeNull();
+        expect(chunks[0]?.content).toBe(content);
+        expect(chunks[0]?.hasMore).toBe(false);
+        expect(chunks[0]?.continuation).toBeNull();
       });
 
       test('splits content at section boundaries', () => {
@@ -741,11 +750,11 @@ ${'Content for section three. '.repeat(50)}`;
 
         // All chunks except last should have hasMore=true
         for (let i = 0; i < chunks.length - 1; i++) {
-          expect(chunks[i].hasMore).toBe(true);
+          expect(chunks[i]?.hasMore).toBe(true);
         }
 
         // Last chunk should have hasMore=false
-        expect(chunks[chunks.length - 1].hasMore).toBe(false);
+        expect(chunks.at(-1)?.hasMore).toBe(false);
       });
 
       test('generates sequential continuation tokens', () => {
@@ -753,10 +762,10 @@ ${'Content for section three. '.repeat(50)}`;
         const chunks = chunkContent(longContent, 1000);
 
         for (let i = 0; i < chunks.length - 1; i++) {
-          expect(chunks[i].continuation).toBe(`chunk:${i + 1}`);
+          expect(chunks[i]?.continuation).toBe(`chunk:${i + 1}`);
         }
 
-        expect(chunks[chunks.length - 1].continuation).toBeNull();
+        expect(chunks.at(-1)?.continuation).toBeNull();
       });
 
       test('keeps sections intact across chunks', () => {
@@ -782,7 +791,7 @@ ${'Another line. '.repeat(100)}`;
         const chunks = chunkContent(content, 1000);
 
         expect(chunks.length).toBeGreaterThan(0);
-        expect(chunks[chunks.length - 1].hasMore).toBe(false);
+        expect(chunks.at(-1)?.hasMore).toBe(false);
       });
 
       test('uses custom maxTokens parameter', () => {
@@ -810,21 +819,21 @@ ${'Additional content. '.repeat(200)}`;
     test('handles subsection references correctly', () => {
       const response = handleFetch({ sections: ['§META.2.1'] }, TEST_CONFIG, indexState);
 
-      expect(response.content[0].text).toContain('§META.2.1');
-      expect(response.content[0].text).toContain('Meta Subsection');
+      expect(response.content[0]?.text).toContain('§META.2.1');
+      expect(response.content[0]?.text).toContain('Meta Subsection');
     });
 
     test('handles deeply nested subsections', () => {
       const response = handleFetch({ sections: ['§SUB.1.2.1'] }, TEST_CONFIG, indexState);
 
-      expect(response.content[0].text).toContain('§SUB.1.2.1');
-      expect(response.content[0].text).toContain('Deeply Nested');
+      expect(response.content[0]?.text).toContain('§SUB.1.2.1');
+      expect(response.content[0]?.text).toContain('Deeply Nested');
     });
 
     test('handles empty section content', () => {
       const response = handleFetch({ sections: ['§APP.8'] }, TEST_CONFIG, indexState);
 
-      expect(response.content[0].text).toContain('§APP.8');
+      expect(response.content[0]?.text).toContain('§APP.8');
     });
 
     test('handles mixed notation types in single request', () => {
@@ -834,7 +843,7 @@ ${'Additional content. '.repeat(200)}`;
         indexState
       );
 
-      const text = response.content[0].text;
+      const text = firstText(response);
       expect(text).toContain('§TEST.1');
       expect(text).toContain('§APP.4.1');
       expect(text).toContain('§META.2.1');
@@ -844,7 +853,7 @@ ${'Additional content. '.repeat(200)}`;
       const response = handleFetch({ sections: ['§APP.4', '§APP.4.1'] }, TEST_CONFIG, indexState);
 
       // APP.4 should include APP.4.1 content, so no duplication
-      const text = response.content[0].text;
+      const text = firstText(response);
       const matches = text.match(/§APP\.4\.1/g);
 
       // Should appear once in header, not duplicated
@@ -858,22 +867,22 @@ ${'Additional content. '.repeat(200)}`;
 
       // Should not infinite loop
       expect(response.content).toBeDefined();
-      expect(response.content[0].text).toBeTruthy();
+      expect(response.content[0]?.text).toBeTruthy();
     });
 
     test('handles sections with special characters in content', () => {
       const response = handleFetch({ sections: ['§TEST.1'] }, TEST_CONFIG, indexState);
 
-      expect(response.content[0].text).toBeDefined();
-      expect(response.content[0].text.length).toBeGreaterThan(0);
+      expect(response.content[0]?.text).toBeDefined();
+      expect(response.content[0]?.text.length).toBeGreaterThan(0);
     });
 
     test('handles section notation with hyphens in prefix', () => {
       // APP-HOOK should extract base prefix APP and find policy-app-hooks.md
       const response = handleFetch({ sections: ['§APP-HOOK.1'] }, TEST_CONFIG, indexState);
 
-      expect(response.content[0].text).toContain('§APP-HOOK.1');
-      expect(response.content[0].text).toContain('First Hook Section');
+      expect(response.content[0]?.text).toContain('§APP-HOOK.1');
+      expect(response.content[0]?.text).toContain('First Hook Section');
     });
   });
 });

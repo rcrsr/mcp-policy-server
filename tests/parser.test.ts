@@ -30,6 +30,9 @@ const META_POLICY = path.join(FIXTURES_DIR, 'policy-meta.md');
 const HOOKS_POLICY = path.join(FIXTURES_DIR, 'policy-app-hooks.md');
 const EMPTY_POLICY = path.join(FIXTURES_DIR, 'policy-empty.md');
 
+const stripProformaMarker = (lines: string[]): string[] =>
+  lines.map((line) => line.replace(' [PROFORMA]', ''));
+
 describe('parser', () => {
   describe('parseSectionNotation', () => {
     describe('without fileMap', () => {
@@ -139,10 +142,9 @@ describe('parser', () => {
       });
 
       it('should list available prefixes in error message', () => {
-        const call = () => parseSectionNotation('§XYZ.1', fileMap);
-        expect(call).toThrow('Valid prefixes:');
-        expect(call).toThrow('META');
-        expect(call).toThrow('SYS');
+        expect(() => parseSectionNotation('§XYZ.1', fileMap)).toThrow('Valid prefixes:');
+        expect(() => parseSectionNotation('§XYZ.1', fileMap)).toThrow('META');
+        expect(() => parseSectionNotation('§XYZ.1', fileMap)).toThrow('SYS');
       });
     });
   });
@@ -623,68 +625,48 @@ Text after with §META.2
 
   describe('isParentSection', () => {
     it('should return true for direct parent-child relationship', () => {
-      expect(isParentSection('§APP.4' as SectionNotation, '§APP.4.1' as SectionNotation)).toBe(
-        true
-      );
+      expect(isParentSection('§APP.4', '§APP.4.1')).toBe(true);
     });
 
     it('should return true for nested parent-child relationship', () => {
-      expect(isParentSection('§APP.4' as SectionNotation, '§APP.4.1.2' as SectionNotation)).toBe(
-        true
-      );
+      expect(isParentSection('§APP.4', '§APP.4.1.2')).toBe(true);
     });
 
     it('should return true for deep nesting', () => {
-      expect(isParentSection('§SYS.1' as SectionNotation, '§SYS.1.2.3.4' as SectionNotation)).toBe(
-        true
-      );
+      expect(isParentSection('§SYS.1', '§SYS.1.2.3.4')).toBe(true);
     });
 
     it('should return false for sibling sections', () => {
-      expect(isParentSection('§APP.4' as SectionNotation, '§APP.5' as SectionNotation)).toBe(false);
+      expect(isParentSection('§APP.4', '§APP.5')).toBe(false);
     });
 
     it('should return false for different prefixes', () => {
-      expect(isParentSection('§APP.4' as SectionNotation, '§META.4.1' as SectionNotation)).toBe(
-        false
-      );
+      expect(isParentSection('§APP.4', '§META.4.1')).toBe(false);
     });
 
     it('should return false when child cannot be parent of ancestor', () => {
-      expect(isParentSection('§APP.4.1' as SectionNotation, '§APP.4' as SectionNotation)).toBe(
-        false
-      );
+      expect(isParentSection('§APP.4.1', '§APP.4')).toBe(false);
     });
 
     it('should return false for unrelated sections same prefix', () => {
-      expect(isParentSection('§APP.4' as SectionNotation, '§APP.7.1' as SectionNotation)).toBe(
-        false
-      );
+      expect(isParentSection('§APP.4', '§APP.7.1')).toBe(false);
     });
 
     it('should return false for same section', () => {
-      expect(isParentSection('§APP.4' as SectionNotation, '§APP.4' as SectionNotation)).toBe(false);
+      expect(isParentSection('§APP.4', '§APP.4')).toBe(false);
     });
 
     it('should handle hyphenated prefixes correctly', () => {
-      expect(
-        isParentSection('§APP-HOOK.2' as SectionNotation, '§APP-HOOK.2.1' as SectionNotation)
-      ).toBe(true);
-      expect(isParentSection('§APP-HOOK.2' as SectionNotation, '§APP.2.1' as SectionNotation)).toBe(
-        false
-      );
+      expect(isParentSection('§APP-HOOK.2', '§APP-HOOK.2.1')).toBe(true);
+      expect(isParentSection('§APP-HOOK.2', '§APP.2.1')).toBe(false);
     });
 
     it('should return false for parent-like pattern but different prefix', () => {
-      expect(isParentSection('§SYS.4' as SectionNotation, '§APP.4.1' as SectionNotation)).toBe(
-        false
-      );
+      expect(isParentSection('§SYS.4', '§APP.4.1')).toBe(false);
     });
 
     it('should return true for intermediate parent-child', () => {
-      expect(isParentSection('§APP.4.1' as SectionNotation, '§APP.4.1.2' as SectionNotation)).toBe(
-        true
-      );
+      expect(isParentSection('§APP.4.1', '§APP.4.1.2')).toBe(true);
     });
   });
 
@@ -1037,8 +1019,7 @@ Text after with §META.2
       const plain = ['## {§PY.7} T', 'body', '### {§PY.7.1} Sub', 'sub', '## {§PY.8} Next'];
       const proforma = plain.map((l) => l.replace('} ', '} [PROFORMA] '));
 
-      const strip = (l: string[]): string[] => l.map((x) => x.replace(' [PROFORMA]', ''));
-      expect(strip(extractSectionFromLines(proforma, 'PY', '7').split('\n'))).toEqual(
+      expect(stripProformaMarker(extractSectionFromLines(proforma, 'PY', '7').split('\n'))).toEqual(
         extractSectionFromLines(plain, 'PY', '7').split('\n')
       );
       expect(extractSectionFromLines(proforma, 'PY', '7.1').split('\n')).toHaveLength(2);

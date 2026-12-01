@@ -93,6 +93,11 @@ export function parseSectionNotation(
   }
 
   const [, prefix, section] = match;
+  if (prefix === undefined || section === undefined) {
+    throw new Error(
+      `Invalid section notation: "${input}". Expected format: §[PREFIX].[NUMBER] (e.g., §APP.7, §META.5.2)`
+    );
+  }
 
   // If fileMap provided, return file from map; otherwise just return parsed data
   if (fileMap) {
@@ -141,39 +146,44 @@ export function expandRange(input: string): SectionNotation[] {
 
   // Match §APP.4.1-4.3 pattern (full form)
   const fullRangeMatch = withoutSymbol.match(FULL_RANGE_PATTERN);
-  if (fullRangeMatch) {
-    const [, prefix, major, start, end] = fullRangeMatch;
+  const [, prefix, major, start, end] = fullRangeMatch ?? [];
+  if (prefix !== undefined && major !== undefined && start !== undefined && end !== undefined) {
     const sections: SectionNotation[] = [];
     for (let i = parseInt(start, 10); i <= parseInt(end, 10); i++) {
-      sections.push(`§${prefix}.${major}.${i}` as SectionNotation);
+      sections.push(`§${prefix}.${major}.${i}`);
     }
     return sections;
   }
 
   // Match §APP.4.1-3 pattern (abbreviated form)
   const shortRangeMatch = withoutSymbol.match(SHORT_RANGE_PATTERN);
-  if (shortRangeMatch) {
-    const [, prefix, major, start, end] = shortRangeMatch;
+  const [, shortPrefix, shortMajor, shortStart, shortEnd] = shortRangeMatch ?? [];
+  if (
+    shortPrefix !== undefined &&
+    shortMajor !== undefined &&
+    shortStart !== undefined &&
+    shortEnd !== undefined
+  ) {
     const sections: SectionNotation[] = [];
-    for (let i = parseInt(start, 10); i <= parseInt(end, 10); i++) {
-      sections.push(`§${prefix}.${major}.${i}` as SectionNotation);
+    for (let i = parseInt(shortStart, 10); i <= parseInt(shortEnd, 10); i++) {
+      sections.push(`§${shortPrefix}.${shortMajor}.${i}`);
     }
     return sections;
   }
 
   // Match §META.2-4 pattern (whole section ranges)
   const wholeSectionRangeMatch = withoutSymbol.match(WHOLE_SECTION_RANGE_PATTERN);
-  if (wholeSectionRangeMatch) {
-    const [, prefix, start, end] = wholeSectionRangeMatch;
+  const [, wholePrefix, wholeStart, wholeEnd] = wholeSectionRangeMatch ?? [];
+  if (wholePrefix !== undefined && wholeStart !== undefined && wholeEnd !== undefined) {
     const sections: SectionNotation[] = [];
-    for (let i = parseInt(start, 10); i <= parseInt(end, 10); i++) {
-      sections.push(`§${prefix}.${i}` as SectionNotation);
+    for (let i = parseInt(wholeStart, 10); i <= parseInt(wholeEnd, 10); i++) {
+      sections.push(`§${wholePrefix}.${i}`);
     }
     return sections;
   }
 
   // Not a range, return as-is with § prefix
-  return [input as SectionNotation];
+  return [input];
 }
 
 /**
@@ -306,12 +316,11 @@ export function detectCodeBlockRanges(content: string): Array<{ start: number; e
   let codeBlockStart = -1;
   let currentPosition = 0;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+  for (const line of lines) {
     const backtickMatch = /^(`{3,})(\S*)/.exec(line);
 
     if (backtickMatch) {
-      const hasLanguage = backtickMatch[2].length > 0;
+      const hasLanguage = (backtickMatch[2]?.length ?? 0) > 0;
 
       if (!inCodeBlock) {
         // Any fence can open a block (with or without language)
@@ -392,7 +401,7 @@ export function findEmbeddedReferences(content: string): SectionNotation[] {
   const sectionPattern = new RegExp(SECTION_ID_PATTERN.source, SECTION_ID_PATTERN.flags);
   let match: RegExpExecArray | null;
   while ((match = sectionPattern.exec(cleanedContent)) !== null) {
-    matches.push(`§${match[1]}.${match[2]}` as SectionNotation);
+    matches.push(`§${match[1]}.${match[2]}`);
   }
 
   // Match prefix-only references (§TS, §PY, §APP-HOOK, §CODE2)
@@ -402,7 +411,7 @@ export function findEmbeddedReferences(content: string): SectionNotation[] {
   const prefixPattern = /§([A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*)(?!\.[\w*]|[\w-])/g;
   while ((match = prefixPattern.exec(cleanedContent)) !== null) {
     if (match[1] !== 'END') {
-      matches.push(`§${match[1]}` as SectionNotation);
+      matches.push(`§${match[1]}`);
     }
   }
 
@@ -459,6 +468,8 @@ export function isParentSection(sectionA: SectionNotation, sectionB: SectionNota
  * ```
  */
 export function sortSections(notations: SectionNotation[]): SectionNotation[] {
+  // Documented contract: sorts in place and returns the same array (tests/parser.test.ts).
+  // oxlint-disable-next-line unicorn/no-array-sort -- in-place sort is the public behavior
   return notations.sort((a, b) => {
     // Extract prefix (after §, before first .)
     const aPrefixEnd = a.indexOf('.');
@@ -511,21 +522,23 @@ export function parseSectionHeading(line: string): SectionHeading | null {
   if (!match) return null;
   // A second tag anywhere after the leading one makes the heading ambiguous: treat it as untagged
   // so the parser agrees with the checker, which rejects such headings.
-  if (match[3] !== undefined && DUPLICATE_TAG_PATTERN.test(match[4])) {
+  const [, hashes, id, tag, rest] = match;
+  if (hashes === undefined || id === undefined || rest === undefined) return null;
+  if (tag !== undefined && DUPLICATE_TAG_PATTERN.test(rest)) {
     const bare = text.slice(text.indexOf('}') + 1);
     return {
-      id: match[2],
-      depth: match[1].length,
+      id,
+      depth: hashes.length,
       title: bare.trim(),
       tag: null,
       lineIndex: 0,
     };
   }
   return {
-    id: match[2],
-    depth: match[1].length,
-    title: match[4].trim(),
-    tag: match[3] === undefined ? null : match[3] === 'IMPORTANT' ? 'important' : 'proforma',
+    id,
+    depth: hashes.length,
+    title: rest.trim(),
+    tag: tag === undefined ? null : tag === 'IMPORTANT' ? 'important' : 'proforma',
     lineIndex: 0,
   };
 }
@@ -543,8 +556,7 @@ export function collectSectionHeadings(lines: string[]): SectionHeading[] {
   const headings: SectionHeading[] = [];
   let inCodeBlock = false;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+  for (const [i, line] of lines.entries()) {
     if (line.startsWith('```')) {
       inCodeBlock = !inCodeBlock;
       continue;
@@ -623,7 +635,7 @@ export function stripProformaSections(
   if (proforma.size === 0) return content;
   const lines = content.split('\n');
   const headings = collectSectionHeadings(lines);
-  if (headings.length > 0 && isProformaSection(headings[0].id, proforma)) return '';
+  if (headings[0] !== undefined && isProformaSection(headings[0].id, proforma)) return '';
 
   const removed = Array.from({ length: lines.length }, () => false);
   let changed = false;

@@ -17,9 +17,23 @@ const DIST = path.join(ROOT, 'dist');
 const FIXTURES_DIR = path.join(__dirname, 'fixtures', 'sample-policies');
 const META_GLOB = path.join(FIXTURES_DIR, 'policy-meta.md').split(path.sep).join('/');
 
+/** process.env without undefined values, as the transport requires */
+function definedEnv(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)
+  );
+}
+
 function textOf(result: unknown): string {
-  const blocks = (result as { content: Array<{ type: string; text: string }> }).content;
-  return blocks.map((b) => b.text).join('');
+  if (
+    typeof result !== 'object' ||
+    result === null ||
+    !('content' in result) ||
+    !Array.isArray(result.content)
+  ) {
+    throw new Error('Unexpected tool result shape');
+  }
+  return result.content.map((block: { text: string }) => block.text).join('');
 }
 
 function run(
@@ -168,7 +182,7 @@ describe.skipIf(!fs.existsSync(path.join(DIST, 'cli.js')))('built binaries', () 
         command: process.execPath,
         args: [path.join(DIST, 'index.js')],
         cwd: ROOT,
-        env: { ...(process.env as Record<string, string>), MCP_POLICY_CONFIG: META_GLOB },
+        env: { ...definedEnv(), MCP_POLICY_CONFIG: META_GLOB },
         stderr: 'pipe',
       });
 
@@ -183,7 +197,7 @@ describe.skipIf(!fs.existsSync(path.join(DIST, 'cli.js')))('built binaries', () 
         expect(stderr).toContain('running on stdio');
 
         const tools = await client.listTools();
-        expect(tools.tools.map((t) => t.name).sort()).toEqual([
+        expect(tools.tools.map((t) => t.name).toSorted()).toEqual([
           'extract_references',
           'fetch_policies',
           'list_sources',

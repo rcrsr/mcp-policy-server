@@ -195,18 +195,18 @@ export function gatherSectionsWithIndex(
     // Check if any already-processed section is a parent of this one
     let hasParent = false;
     for (const existing of Array.from(processed)) {
-      if (isParentSection(existing as SectionNotation, notation as SectionNotation)) {
+      if (isParentSection(existing, notation)) {
         hasParent = true;
         break;
       }
     }
     // A duplicated section is never skipped: it must reach resolveSection so the ambiguity is reported
-    if (hasParent && !index.duplicates.has(notation as SectionNotation)) continue;
+    if (hasParent && !index.duplicates.has(notation)) continue;
 
     // Check if this section is a parent of any already-processed sections
     const childrenToRemove: string[] = [];
     for (const existing of Array.from(processed)) {
-      if (isParentSection(notation as SectionNotation, existing as SectionNotation)) {
+      if (isParentSection(notation, existing)) {
         childrenToRemove.push(existing);
       }
     }
@@ -227,7 +227,7 @@ export function gatherSectionsWithIndex(
         onWarning?.(message);
         continue;
       }
-      throw new Error(message);
+      throw new Error(message, { cause: error });
     }
 
     // Resolve section using index and extract content
@@ -235,8 +235,8 @@ export function gatherSectionsWithIndex(
     let filePath: string;
 
     try {
-      filePath = resolveSection(notation as SectionNotation, index);
-      content = resolveSectionWithContent(notation as SectionNotation, index);
+      filePath = resolveSection(notation, index);
+      content = resolveSectionWithContent(notation, index);
     } catch (error) {
       const refContext = referredBy ? ` (referenced by ${referredBy})` : '';
       const message = `Failed to resolve section "${notation}"${refContext}: ${error instanceof Error ? error.message : String(error)}`;
@@ -244,7 +244,7 @@ export function gatherSectionsWithIndex(
         onWarning?.(message);
         continue;
       }
-      throw new Error(message);
+      throw new Error(message, { cause: error });
     }
 
     // Extract relative file name from absolute path for backward compatibility
@@ -262,23 +262,24 @@ export function gatherSectionsWithIndex(
     // Expand any range or prefix-only notation in embedded references
     const expandedEmbedded = embedded.flatMap((ref): string[] => {
       const prefixMatch = ref.match(PREFIX_ONLY_PATTERN);
-      if (prefixMatch) {
+      const refPrefix = prefixMatch?.[1];
+      if (refPrefix !== undefined) {
         // Prefix-only reference: expand to all sections with that prefix
         try {
-          return expandPrefixWithIndex(prefixMatch[1], index);
+          return expandPrefixWithIndex(refPrefix, index);
         } catch (error) {
           const message = `Failed to resolve section "${ref}" (referenced by ${notation}): ${error instanceof Error ? error.message : String(error)}`;
           if (lenient) {
             onWarning?.(message);
             return [];
           }
-          throw new Error(message);
+          throw new Error(message, { cause: error });
         }
       }
       return expandRange(ref);
     });
     for (const ref of expandedEmbedded) {
-      if (!processed.has(ref) && !queue.some((item) => item.notation === ref)) {
+      if (!processed.has(ref) && !queue.some((queued) => queued.notation === ref)) {
         queue.push({ notation: ref, referredBy: notation });
       }
     }
@@ -325,7 +326,7 @@ export function fetchSectionsWithIndex(
 ): string {
   const gathered = gatherSectionsWithIndex(sections, index, baseDir, options);
 
-  const sortedNotations = sortSections(Array.from(gathered.keys()) as SectionNotation[]);
+  const sortedNotations = sortSections(Array.from(gathered.keys()));
 
   const parts: string[] = [];
   for (const notation of sortedNotations) {
@@ -385,18 +386,17 @@ export function resolveSectionLocationsWithIndex(
   // Group by file: { file -> [notations] }
   const fileMap: Record<string, string[]> = {};
   for (const [notation, data] of Array.from(gathered.entries())) {
-    if (!fileMap[data.file]) {
-      fileMap[data.file] = [];
-    }
-    fileMap[data.file].push(notation);
+    const notations = fileMap[data.file] ?? [];
+    notations.push(notation);
+    fileMap[data.file] = notations;
   }
 
   // Sort files and their notation arrays
   const sortedResult: Record<string, string[]> = {};
-  const sortedFiles = Object.keys(fileMap).sort();
+  const sortedFiles = Object.keys(fileMap).toSorted();
 
   for (const file of sortedFiles) {
-    sortedResult[file] = sortSections(fileMap[file] as SectionNotation[]);
+    sortedResult[file] = sortSections(fileMap[file] ?? []);
   }
 
   return sortedResult;

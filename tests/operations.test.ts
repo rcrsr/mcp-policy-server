@@ -57,7 +57,7 @@ describe('operations', () => {
     });
 
     it('expands prefix-only notation to every indexed section', () => {
-      expect(expandSectionsWithIndex(['§META'], index).sort()).toEqual([
+      expect(expandSectionsWithIndex(['§META'], index).toSorted()).toEqual([
         '§META.1',
         '§META.2',
         '§META.2.1',
@@ -164,7 +164,7 @@ describe('operations', () => {
       'fetch output for %j equals fetchSectionsWithIndex over expanded ids',
       (refs) => {
         const expanded = expandSectionsWithIndex(dedupeSupersededReferences(refs), index);
-        const unique = Array.from(new Set(expanded)).sort();
+        const unique = Array.from(new Set(expanded)).toSorted();
         expect(fetchPoliciesForReferences(refs, index, FIXTURES_DIR)).toBe(
           fetchSectionsWithIndex(unique, index, FIXTURES_DIR)
         );
@@ -221,7 +221,7 @@ describe('operations', () => {
       const result = validateReferences(['§DUP'], dupIndex);
 
       expect(result.valid).toBe(false);
-      expect([...result.invalid].sort()).toEqual(['§DUP.1', '§DUP.3']);
+      expect([...result.invalid].toSorted()).toEqual(['§DUP.1', '§DUP.3']);
       expect(result.details.join('\n')).toContain('Found in multiple files');
     });
   });

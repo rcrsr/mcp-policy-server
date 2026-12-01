@@ -160,15 +160,14 @@ export function checkPolicyContent(content: string): CheckResult {
   const tagged: Array<{ line: number; id: string; tag: SectionTag }> = [];
   let detectedPrefix: string | null = null;
 
-  for (let i = 0; i < lines.length; i++) {
+  for (const [i, line] of lines.entries()) {
     const lineNum = i + 1;
-    const line = lines[i];
 
     // Check for code fence
     const fenceMatch = line.match(CODE_FENCE_PATTERN);
     if (fenceMatch) {
-      const fenceLength = fenceMatch[1].length;
-      const hasLanguage = fenceMatch[2].length > 0;
+      const fenceLength = fenceMatch[1]?.length ?? 0;
+      const hasLanguage = (fenceMatch[2]?.length ?? 0) > 0;
 
       if (!inCodeBlock) {
         // Opening fence
@@ -221,16 +220,25 @@ export function checkPolicyContent(content: string): CheckResult {
     const sectionMatch = line.match(SECTION_HEADER_PATTERN);
     if (sectionMatch) {
       const [, hashes, prefix, number] = sectionMatch;
+      if (hashes === undefined || prefix === undefined || number === undefined) {
+        issues.push({
+          line: lineNum,
+          severity: 'error',
+          code: 'MALFORMED_SECTION',
+          message: `Malformed section header. Expected format: ## {§PREFIX.NUMBER} or ### {§PREFIX.N.M}`,
+        });
+        continue;
+      }
       const depth = hashes.length;
       const numberParts = number.split('.').map(Number);
       const isSubsection = numberParts.length > 1;
 
       // Track first detected prefix for consistency check
       // Extract base prefix (before hyphen)
-      detectedPrefix ??= prefix.split('-')[0];
+      const basePrefix = prefix.split('-')[0] ?? prefix;
+      detectedPrefix ??= basePrefix;
 
       // Check prefix consistency (base prefix should match)
-      const basePrefix = prefix.split('-')[0];
       if (basePrefix !== detectedPrefix) {
         issues.push({
           line: lineNum,
@@ -356,17 +364,20 @@ function checkNumberingSequence(
 
   for (const section of sections) {
     const parts = section.number.split('.').map(Number);
+    const [first, second] = parts;
+    if (first === undefined) continue;
 
     if (parts.length === 1) {
       // Whole section
       const nums = wholeSectionsByPrefix.get(section.prefix) ?? [];
-      nums.push(parts[0]);
+      nums.push(first);
       wholeSectionsByPrefix.set(section.prefix, nums);
     } else if (parts.length === 2) {
       // First-level subsection only (e.g., §APP.1.1, not §APP.1.1.1)
-      const parentKey = `${section.prefix}.${parts[0]}`;
+      if (second === undefined) continue;
+      const parentKey = `${section.prefix}.${first}`;
       const subs = subsectionsByParent.get(parentKey) ?? [];
-      subs.push({ line: section.line, subNum: parts[1] });
+      subs.push({ line: section.line, subNum: second });
       subsectionsByParent.set(parentKey, subs);
     }
     // Deeper subsections (§APP.1.1.1, etc.) are not checked for sequential numbering
@@ -374,7 +385,7 @@ function checkNumberingSequence(
 
   // Check whole section sequence
   for (const [prefix, nums] of wholeSectionsByPrefix) {
-    const sorted = [...nums].sort((a, b) => a - b);
+    const sorted = [...nums].toSorted((a, b) => a - b);
     if (sorted.length === 0) continue;
 
     // Check if starts at 1
@@ -396,6 +407,7 @@ function checkNumberingSequence(
     for (let i = 1; i < sorted.length; i++) {
       const prev = sorted[i - 1];
       const curr = sorted[i];
+      if (prev === undefined || curr === undefined) continue;
       if (curr !== prev + 1) {
         const currSection = sections.find((s) => s.prefix === prefix && s.number === String(curr));
         if (currSection) {
@@ -413,27 +425,31 @@ function checkNumberingSequence(
 
   // Check subsection sequence
   for (const [parentKey, subs] of subsectionsByParent) {
-    const sorted = [...subs].sort((a, b) => a.subNum - b.subNum);
-    if (sorted.length === 0) continue;
+    const sorted = [...subs].toSorted((a, b) => a.subNum - b.subNum);
+    const firstSub = sorted[0];
+    if (firstSub === undefined) continue;
 
     // Check if starts at 1
-    if (sorted[0].subNum !== 1) {
+    if (firstSub.subNum !== 1) {
       issues.push({
-        line: sorted[0].line,
+        line: firstSub.line,
         severity: 'error',
         code: 'NUMBERING_GAP',
-        message: `Subsections under §${parentKey} start at .${sorted[0].subNum} instead of .1`,
+        message: `Subsections under §${parentKey} start at .${firstSub.subNum} instead of .1`,
       });
     }
 
     // Check for gaps between consecutive subsection numbers
     for (let i = 1; i < sorted.length; i++) {
-      const prev = sorted[i - 1].subNum;
-      const curr = sorted[i].subNum;
+      const prevSub = sorted[i - 1];
+      const currSub = sorted[i];
+      if (prevSub === undefined || currSub === undefined) continue;
+      const prev = prevSub.subNum;
+      const curr = currSub.subNum;
       if (curr !== prev + 1) {
         const missing = curr - prev === 2 ? String(prev + 1) : `${prev + 1}-${curr - 1}`;
         issues.push({
-          line: sorted[i].line,
+          line: currSub.line,
           severity: 'error',
           code: 'NUMBERING_GAP',
           message: `Gap in §${parentKey} subsections: missing .${missing} before .${curr}`,

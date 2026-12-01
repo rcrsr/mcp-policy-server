@@ -55,7 +55,7 @@ describe('checker', () => {
     it('should accept a bracketed title that does not read as important', () => {
       for (const title of ['[Deprecated] Title', '[link](url) Title']) {
         const result = checkPolicyContent(`## {§PY.1} ${title}\n`);
-        expect(result.issues.filter((issue) => issue.code === 'MALFORMED_TAG')).toEqual([]);
+        expect(result.issues.filter((issue) => issue?.code === 'MALFORMED_TAG')).toEqual([]);
         expect(result.valid).toBe(true);
       }
     });
@@ -129,7 +129,7 @@ describe('checker', () => {
         '## {§PY.1} [PROFORMA] A\n\n### {§PY.1.1} [IMPORTANT] [PROFORMA] B\n'
       );
       expect(result.issues).toHaveLength(1);
-      expect(result.issues[0].code).toBe('MALFORMED_TAG');
+      expect(result.issues[0]?.code).toBe('MALFORMED_TAG');
     });
 
     it.each([
@@ -150,16 +150,16 @@ describe('checker', () => {
 
     it('should name both tags for mutual exclusion and brackets inside braces', () => {
       const both = checkPolicyContent('## {§PY.1} [IMPORTANT] [PROFORMA] T\n');
-      expect(both.issues[0].message).toContain('[IMPORTANT]');
-      expect(both.issues[0].message).toContain('[PROFORMA]');
-      expect(both.issues[0].message).toContain('mutually exclusive');
+      expect(both.issues[0]?.message).toContain('[IMPORTANT]');
+      expect(both.issues[0]?.message).toContain('[PROFORMA]');
+      expect(both.issues[0]?.message).toContain('mutually exclusive');
 
       const reversed = checkPolicyContent('## {§PY.1} [PROFORMA] [IMPORTANT] T\n');
-      expect(reversed.issues[0].message).toContain('mutually exclusive');
+      expect(reversed.issues[0]?.message).toContain('mutually exclusive');
 
       const inside = checkPolicyContent('## {§PY.1 [PROFORMA]} T\n');
-      expect(inside.issues[0].message).toContain('[IMPORTANT]');
-      expect(inside.issues[0].message).toContain('[PROFORMA]');
+      expect(inside.issues[0]?.message).toContain('[IMPORTANT]');
+      expect(inside.issues[0]?.message).toContain('[PROFORMA]');
     });
 
     it('should accept proforma headings and unrelated bracketed titles', () => {
@@ -217,12 +217,12 @@ describe('checker', () => {
           severity: 'error',
           code: 'TAG_CONFLICT',
         });
-        expect(result.issues[0].message).toContain('§PY.2');
+        expect(result.issues[0]?.message).toContain('§PY.2');
       }
       const deep = checkPolicyContent(
         '## {§PY.1} A\n\n## {§PY.2} [PROFORMA] B\n\n### {§PY.2.1} B1\n\n#### {§PY.2.1.1} [IMPORTANT] C\n'
       );
-      expect(deep.issues[0].message).toContain('§PY.2.1.1');
+      expect(deep.issues[0]?.message).toContain('§PY.2.1.1');
     });
 
     it('should accept an important parent with a proforma child', () => {
@@ -281,9 +281,9 @@ Content.
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('MALFORMED_SECTION');
-      expect(issue.severity).toBe('error');
-      expect(issue.line).toBe(3);
+      expect(issue?.code).toBe('MALFORMED_SECTION');
+      expect(issue?.severity).toBe('error');
+      expect(issue?.line).toBe(3);
     });
 
     it('should detect alphanumeric section numbers as malformed', () => {
@@ -312,8 +312,8 @@ Content.
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('WRONG_HEADING_LEVEL');
-      expect(issue.message).toContain('should use ##');
+      expect(issue?.code).toBe('WRONG_HEADING_LEVEL');
+      expect(issue?.message).toContain('should use ##');
     });
 
     it('should detect wrong heading level for subsections', () => {
@@ -332,8 +332,8 @@ Subsection content.
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('WRONG_HEADING_LEVEL');
-      expect(issue.message).toContain('should use ### or deeper');
+      expect(issue?.code).toBe('WRONG_HEADING_LEVEL');
+      expect(issue?.message).toContain('should use ### or deeper');
     });
 
     it('should detect unclosed code blocks', () => {
@@ -350,8 +350,8 @@ const x = 1;
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('UNCLOSED_FENCE');
-      expect(issue.line).toBe(5);
+      expect(issue?.code).toBe('UNCLOSED_FENCE');
+      expect(issue?.line).toBe(5);
     });
 
     it('should properly handle nested code fences', () => {
@@ -404,8 +404,8 @@ No parent §APP.1 exists.
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('ORPHAN_SUBSECTION');
-      expect(issue.severity).toBe('error');
+      expect(issue?.code).toBe('ORPHAN_SUBSECTION');
+      expect(issue?.severity).toBe('error');
     });
 
     it('should not warn about subsections with parents', () => {
@@ -442,8 +442,8 @@ More content.
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('NUMBERING_GAP');
-      expect(issue.message).toContain('start at 5 instead of 1');
+      expect(issue?.code).toBe('NUMBERING_GAP');
+      expect(issue?.message).toContain('start at 5 instead of 1');
     });
 
     it('should error on non-contiguous section numbers', () => {
@@ -466,8 +466,8 @@ Missing section 3.
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('NUMBERING_GAP');
-      expect(issue.message).toContain('missing 3 before 4');
+      expect(issue?.code).toBe('NUMBERING_GAP');
+      expect(issue?.message).toContain('missing 3 before 4');
     });
 
     it('should error on multiple missing section numbers', () => {
@@ -482,8 +482,8 @@ Missing section 3.
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('NUMBERING_GAP');
-      expect(issue.message).toContain('missing 2-4 before 5');
+      expect(issue?.code).toBe('NUMBERING_GAP');
+      expect(issue?.message).toContain('missing 2-4 before 5');
     });
 
     it('should error on non-contiguous subsection numbers', () => {
@@ -500,8 +500,8 @@ Missing section 3.
       expect(result.valid).toBe(false);
       expect(result.errors).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('NUMBERING_GAP');
-      expect(issue.message).toContain('missing .2 before .3');
+      expect(issue?.code).toBe('NUMBERING_GAP');
+      expect(issue?.message).toContain('missing .2 before .3');
     });
 
     it('should warn about mixed prefixes', () => {
@@ -520,7 +520,7 @@ Different prefix.
       expect(result.valid).toBe(true);
       expect(result.warnings).toBe(1);
       const issue = result.issues[0];
-      expect(issue.code).toBe('MIXED_PREFIX');
+      expect(issue?.code).toBe('MIXED_PREFIX');
     });
 
     it('should allow hyphenated prefix extensions', () => {
@@ -593,7 +593,9 @@ Unclosed block
       const result = checkPolicyContent(content);
 
       for (let i = 1; i < result.issues.length; i++) {
-        expect(result.issues[i].line).toBeGreaterThanOrEqual(result.issues[i - 1].line);
+        const previous = result.issues[i - 1];
+        expect(previous).toBeDefined();
+        expect(result.issues[i]?.line).toBeGreaterThanOrEqual(previous?.line ?? Infinity);
       }
     });
 

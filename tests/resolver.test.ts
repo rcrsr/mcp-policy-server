@@ -16,7 +16,7 @@ import {
   resolveSectionLocationsWithIndex,
   expandPrefixWithIndex,
 } from '../src/resolver.js';
-import { SectionIndex, SectionNotation } from '../src/types.js';
+import { SectionIndex } from '../src/types.js';
 
 describe('resolver (index-based)', () => {
   const fixturesDir = path.resolve(__dirname, 'fixtures', 'sample-policies');
@@ -55,29 +55,29 @@ describe('resolver (index-based)', () => {
 
   describe('resolveSection', () => {
     it('should resolve section notation to file path using index', () => {
-      const filePath = resolveSection('§APP.7' as SectionNotation, index);
+      const filePath = resolveSection('§APP.7', index);
       expect(path.basename(filePath)).toBe('policy-app.md');
     });
 
     it('should resolve subsection notation', () => {
-      const filePath = resolveSection('§APP.4.1' as SectionNotation, index);
+      const filePath = resolveSection('§APP.4.1', index);
       expect(path.basename(filePath)).toBe('policy-app.md');
     });
 
     it('should resolve hyphenated prefix', () => {
-      const filePath = resolveSection('§APP-HOOK.1' as SectionNotation, index);
+      const filePath = resolveSection('§APP-HOOK.1', index);
       expect(path.basename(filePath)).toBe('policy-app-hooks.md');
     });
 
     it('should throw error for section not found', () => {
       expect(() => {
-        resolveSection('§APP.99' as SectionNotation, index);
+        resolveSection('§APP.99', index);
       }).toThrow(/Section §APP\.99 not found/);
     });
 
     it('should throw error for duplicate section', () => {
       expect(() => {
-        resolveSection('§DUP.1' as SectionNotation, index);
+        resolveSection('§DUP.1', index);
       }).toThrow(/Section §DUP\.1 found in multiple files/);
     });
   });
@@ -289,7 +289,7 @@ describe('resolver (index-based)', () => {
 
       // TEST.1 references TEST.2, TEST.3
       expect(locations['policy-test.md']).toBeDefined();
-      expect(locations['policy-test.md'].length).toBeGreaterThan(1);
+      expect(locations['policy-test.md']?.length).toBeGreaterThan(1);
     });
 
     it('should sort sections within each file', () => {
@@ -299,8 +299,8 @@ describe('resolver (index-based)', () => {
         config.baseDir
       );
 
-      const appSections = locations['policy-app.md'];
-      expect(appSections).toBeDefined();
+      expect(locations['policy-app.md']).toBeDefined();
+      const appSections = locations['policy-app.md'] ?? [];
 
       // Check numeric sorting: APP.1 < APP.4 < APP.7
       const app1Index = appSections.indexOf('§APP.1');
@@ -320,7 +320,7 @@ describe('resolver (index-based)', () => {
 
       const files = Object.keys(locations);
       // Files should be sorted
-      const sortedFiles = [...files].sort();
+      const sortedFiles = [...files].toSorted();
       expect(files).toEqual(sortedFiles);
     });
 
@@ -345,7 +345,7 @@ describe('resolver (index-based)', () => {
       );
 
       expect(locations['policy-test.md']).toBeDefined();
-      expect(locations['policy-test.md'].length).toBeGreaterThanOrEqual(3);
+      expect(locations['policy-test.md']?.length).toBeGreaterThanOrEqual(3);
     });
 
     it('should return empty object when no sections provided', () => {
@@ -360,7 +360,8 @@ describe('resolver (index-based)', () => {
         config.baseDir
       );
 
-      const appSections = locations['policy-app.md'];
+      expect(locations['policy-app.md']).toBeDefined();
+      const appSections = locations['policy-app.md'] ?? [];
       expect(appSections).toContain('§APP.4');
       expect(appSections).not.toContain('§APP.4.1'); // Child removed by parent
     });
@@ -555,7 +556,7 @@ describe('expandPrefixWithIndex', () => {
       ['px-a.md', '## {§PX.1} One\n\nA\n\n## {§PX.2} Two\n\nB\n'],
       ['px-b.md', '## {§PX.2} Two again\n\nC\n'],
       ['px-plg.md', '## {§PX-PLG.1} Plugin\n\nD\n'],
-    ].map(([name, body]) => {
+    ].map(([name = '', body = '']) => {
       const file = path.join(tmpDir, name);
       fs.writeFileSync(file, body);
       return file;

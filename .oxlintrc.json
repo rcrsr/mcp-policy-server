@@ -4,9 +4,15 @@
   // them, so every plugin this repo wants is listed explicitly.
   "plugins": ["typescript", "oxc", "import", "vitest", "promise", "unicorn"],
   "categories": {
-    "correctness": "error"
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
   },
   "rules": {
+    "max-lines": ["error", { "max": 1000, "skipBlankLines": true, "skipComments": true }],
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
     "no-console": "off",
     "typescript/no-explicit-any": "error",

@@ -60,9 +60,9 @@ export interface HookEnvironment {
   /** Project directory ($CLAUDE_PROJECT_DIR, falling back to cwd) */
   projectDir: string;
   /** Plugin root ($CLAUDE_PLUGIN_ROOT) when running inside a plugin */
-  pluginRoot?: string;
+  pluginRoot?: string | undefined;
   /** Value of $MCP_POLICY_CONFIG, if set */
-  policyConfigEnv?: string;
+  policyConfigEnv?: string | undefined;
 }
 
 /**
@@ -70,17 +70,17 @@ export interface HookEnvironment {
  */
 export interface HookRunOptions {
   /** Explicit --config value */
-  configPath?: string;
+  configPath?: string | undefined;
   /** Explicit --agents-dir values, in search order */
   agentsDirs?: string[];
   /** Injection mode: full policy text (default) or a digest plus important sections */
-  mode?: 'full' | 'digest';
+  mode?: 'full' | 'digest' | undefined;
   /** Digest rendering overrides, used only in digest mode */
   digest?: Partial<DigestOptions>;
   /** Environment description */
   env: HookEnvironment;
   /** Debug logger. When absent, config loading noise on stderr is suppressed. */
-  log?: (message: string) => void;
+  log?: ((message: string) => void) | undefined;
 }
 
 /** Response that lets the tool call through unchanged */
@@ -117,12 +117,12 @@ const POLICY_TOOL_PATTERN = /^mcp__(?:\w+_)?policy-server__fetch_policies$/;
  * @returns True when the agent declares the fetch_policies tool
  */
 export function agentHasPolicyTool(content: string): boolean {
-  const toolsMatch = agentFrontmatter(content)?.match(/^tools:\s*(.+)$/m);
-  if (!toolsMatch) {
+  const toolsList = agentFrontmatter(content)?.match(/^tools:\s*(.+)$/m)?.[1];
+  if (toolsList === undefined) {
     return false;
   }
 
-  return stripYamlComment(toolsMatch[1])
+  return stripYamlComment(toolsList)
     .split(/[\s,[\]"']+/)
     .some((token) => POLICY_TOOL_PATTERN.test(token));
 }
@@ -468,6 +468,7 @@ function firstSentence(lines: string[], headingIndex: number): string {
   let inFence = false;
   for (let i = headingIndex + 1; i < lines.length; i++) {
     const line = lines[i];
+    if (line === undefined) break;
     if (line.startsWith('```')) {
       inFence = !inFence;
       continue;
@@ -686,7 +687,7 @@ export function runHook(rawInput: string, options: HookRunOptions): HookOutput {
 
   const subagentType = input.tool_input?.subagent_type;
   const prompt = input.tool_input?.prompt;
-  log(`subagent_type: ${subagentType ?? '(not set)'}`);
+  log(`subagent_type: ${typeof subagentType === 'string' ? subagentType : '(not set)'}`);
   log(`prompt length: ${typeof prompt === 'string' ? prompt.length : 0} chars`);
 
   if (typeof subagentType !== 'string' || typeof prompt !== 'string' || !subagentType || !prompt) {
@@ -777,11 +778,12 @@ export function runHook(rawInput: string, options: HookRunOptions): HookOutput {
     );
     inventory = stripProformaInventory(inventory, tagged.proforma);
     if (inventory.length > 0 && resolved.mode === 'digest') {
+      const configValue = footerConfigValue(effectiveConfigPath ?? env.policyConfigEnv);
       digest = buildPolicyDigest(inventory, tagged.important, {
         ...DEFAULT_DIGEST_OPTIONS,
         ...options.digest,
         minimal: resolved.minimal,
-        configValue: footerConfigValue(effectiveConfigPath ?? env.policyConfigEnv),
+        ...(configValue !== undefined && { configValue }),
       });
     }
   } catch (e) {

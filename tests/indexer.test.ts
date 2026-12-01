@@ -9,7 +9,7 @@ import {
   initializeIndexState,
   closeIndexState,
 } from '../src/indexer.js';
-import { SectionIndex, SectionNotation } from '../src/types.js';
+import { SectionIndex } from '../src/types.js';
 import { ServerConfig } from '../src/config.js';
 import { extractSection } from '../src/parser.js';
 import * as fs from 'fs';
@@ -471,7 +471,7 @@ describe('buildSectionDetails', () => {
     const { details } = buildSectionDetails(index, config.baseDir);
 
     const ids = details.map((d) => d.id);
-    const sortedIds = [...ids].sort();
+    const sortedIds = [...ids].toSorted();
     expect(ids).toEqual(sortedIds);
   });
 
@@ -484,14 +484,14 @@ describe('buildSectionDetails', () => {
     const index = buildSectionIndex(config);
     // Simulate an id that fails SECTION_ID_SPLIT_PATTERN by injecting a
     // malformed entry directly into the section map.
-    index.sectionMap.set('§' as SectionNotation, testFile);
+    index.sectionMap.set('§', testFile);
 
     const { details, skipped } = buildSectionDetails(index, config.baseDir);
 
     expect(details.length).toBe(2);
     expect(skipped.length).toBe(1);
-    expect(skipped[0].id).toBe('§');
-    expect(skipped[0].reason).toMatch(/does not match expected/);
+    expect(skipped[0]?.id).toBe('§');
+    expect(skipped[0]?.reason).toMatch(/does not match expected/);
   });
 });
 
@@ -520,9 +520,9 @@ describe('buildSectionDetails error handling', () => {
     const { details, skipped } = buildSectionDetails(index, __dirname);
     expect(details).toEqual([]);
     expect(skipped.map((s) => s.id)).toEqual(['§WEIRD', '§GONE.1', '§GONE.2']);
-    expect(skipped[0].reason).toContain('does not match expected §PREFIX.NUMBER format');
-    expect(skipped[1].reason).toMatch(/^Failed to read /);
-    expect(skipped[2].reason).toBe(skipped[1].reason);
+    expect(skipped[0]?.reason).toContain('does not match expected §PREFIX.NUMBER format');
+    expect(skipped[1]?.reason).toMatch(/^Failed to read /);
+    expect(skipped[2]?.reason).toBe(skipped[1]?.reason);
   });
 });
 
