@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **TypeScript strictness:** `tsconfig.json` adds `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `isolatedModules`, and `lib` ES2023. `.oxlintrc.json` turns on `typeAware` linting, the `suspicious` category as warnings, `reportUnusedDisableDirectives`, and `max-lines` 1000, and `oxlint-tsgolint` joins the dev dependencies. Source and tests are fixed to pass with `--deny-warnings`. `tests/hook-digest.test.ts` splits out of `tests/hook-runner.test.ts` to stay under the line limit. `NodeNext` resolution and `verbatimModuleSyntax: false` stay because the package is CommonJS.
+- **TypeScript strictness:** `tsconfig.json` adds `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `isolatedModules`, and `lib` ES2023. `.oxlintrc.json` turns on `typeAware` linting, the `suspicious` category as warnings, `reportUnusedDisableDirectives`, and `max-lines` 1000, and `oxlint-tsgolint` joins the dev dependencies. Source and tests are fixed to pass with `--deny-warnings`. `tests/hook-digest.test.ts` splits out of `tests/hook-runner.test.ts` to stay under the line limit. `NodeNext` resolution and `verbatimModuleSyntax: false` stay because the package is CommonJS. ([#54](https://github.com/rcrsr/mcp-policy-server/pull/54))
 
 ## [0.8.5] - 2026-12-01
 
