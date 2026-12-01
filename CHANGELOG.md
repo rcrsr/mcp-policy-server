@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-01
+
 ### Security
 
 - **`cross-spawn` 7.1.2:** The lockfile moves the transitive `cross-spawn` from 7.0.6 to 7.1.2, closing a critical Windows batch-file command injection advisory (Dependabot alert #148). ([#55](https://github.com/rcrsr/mcp-policy-server/pull/55))
@@ -294,6 +296,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release of MCP Policy Server
 
+[0.8.6]: https://github.com/rcrsr/mcp-policy-server/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/rcrsr/mcp-policy-server/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/rcrsr/mcp-policy-server/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/rcrsr/mcp-policy-server/compare/v0.8.2...v0.8.3
