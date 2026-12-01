@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **`cross-spawn` 7.1.2:** The lockfile moves the transitive `cross-spawn` from 7.0.6 to 7.1.2, closing a critical Windows batch-file command injection advisory (Dependabot alert #148).
+- **`cross-spawn` 7.1.2:** The lockfile moves the transitive `cross-spawn` from 7.0.6 to 7.1.2, closing a critical Windows batch-file command injection advisory (Dependabot alert #148). ([#55](https://github.com/rcrsr/mcp-policy-server/pull/55))
 
 ### Changed
 
@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Pre-commit hook:** `lefthook.yml` excludes `package-lock.json` from the `oxfmt` step, so a commit that stages only the lockfile and ignored files no longer fails with "Expected at least one target file".
+- **Pre-commit hook:** `lefthook.yml` excludes `package-lock.json` from the `oxfmt` step, so a commit that stages only the lockfile and ignored files no longer fails with "Expected at least one target file". ([#55](https://github.com/rcrsr/mcp-policy-server/pull/55))
 
 ## [0.8.5] - 2026-12-01
 
