@@ -158,9 +158,11 @@ describe('config', () => {
     });
 
     it('rejects a missing or non-array files field', () => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- deliberately invalid input
       expect(() => validateConfiguration({ ...valid, files: undefined as never })).toThrow(
         /files \(must be array\)/
       );
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- deliberately invalid input
       expect(() => validateConfiguration({ ...valid, files: 'x' as never })).toThrow(ConfigError);
     });
 
@@ -176,6 +178,7 @@ describe('config', () => {
       expect(() => validateConfiguration({ ...valid, maxChunkTokens: 0 })).toThrow(
         /maxChunkTokens must be a positive number/
       );
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- deliberately invalid input
       expect(() => validateConfiguration({ ...valid, maxChunkTokens: 'x' as never })).toThrow(
         ConfigError
       );

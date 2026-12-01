@@ -55,7 +55,8 @@ function isFetchArgs(args: unknown): args is FetchArgs {
   if (typeof args !== 'object' || args === null || !('sections' in args)) {
     return false;
   }
-  const { sections, continuation } = args as FetchArgs;
+  const { sections } = args;
+  const continuation = 'continuation' in args ? args.continuation : undefined;
   return (
     Array.isArray(sections) &&
     (continuation === undefined || continuation === null || typeof continuation === 'string')
@@ -67,10 +68,7 @@ function isFetchArgs(args: unknown): args is FetchArgs {
  */
 function isResolveReferencesArgs(args: unknown): args is ResolveReferencesArgs {
   return (
-    typeof args === 'object' &&
-    args !== null &&
-    'sections' in args &&
-    Array.isArray((args as ResolveReferencesArgs).sections)
+    typeof args === 'object' && args !== null && 'sections' in args && Array.isArray(args.sections)
   );
 }
 
@@ -82,7 +80,7 @@ function isExtractReferencesArgs(args: unknown): args is ExtractReferencesArgs {
     typeof args === 'object' &&
     args !== null &&
     'file_path' in args &&
-    typeof (args as ExtractReferencesArgs).file_path === 'string'
+    typeof args.file_path === 'string'
   );
 }
 
@@ -94,7 +92,7 @@ function isValidateReferencesArgs(args: unknown): args is ValidateReferencesArgs
     typeof args === 'object' &&
     args !== null &&
     'references' in args &&
-    Array.isArray((args as ValidateReferencesArgs).references)
+    Array.isArray(args.references)
   );
 }
 
@@ -290,14 +288,16 @@ export function handleFetch(
     let chunkIndex = 0;
     if (continuation !== undefined && continuation !== null) {
       const match = /^chunk:(\d+)$/.exec(continuation);
-      if (match === null) {
+      const chunkDigits = match?.[1];
+      if (chunkDigits === undefined) {
         throw new Error(`Invalid continuation token: ${continuation} (expected "chunk:<n>")`);
       }
-      chunkIndex = parseInt(match[1], 10);
+      chunkIndex = parseInt(chunkDigits, 10);
       console.error(`[DEBUG] parsed continuation: requesting chunk index ${chunkIndex}`);
     }
 
-    if (chunkIndex >= chunks.length) {
+    const chunk = chunks[chunkIndex];
+    if (chunk === undefined) {
       console.error(`[DEBUG] ERROR: chunkIndex ${chunkIndex} >= chunks.length ${chunks.length}`);
       console.error(
         `[DEBUG] Chunk continuations: ${chunks.map((c, i) => `[${i}]="${c.continuation}"`).join(', ')}`
@@ -306,8 +306,6 @@ export function handleFetch(
         `Invalid continuation token: ${continuation} (requested chunk ${chunkIndex} but only ${chunks.length} chunks exist)`
       );
     }
-
-    const chunk = chunks[chunkIndex];
 
     // Remove trailing divider and whitespace from chunk content before adding continuation
     let content = chunk.content;
@@ -336,7 +334,8 @@ export function handleFetch(
     return response;
   } catch (error) {
     throw new Error(
-      `Failed to fetch sections: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to fetch sections: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
     );
   }
 }
@@ -395,7 +394,8 @@ export function handleResolveReferences(
     };
   } catch (error) {
     throw new Error(
-      `Failed to resolve section locations: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to resolve section locations: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
     );
   }
 }
@@ -441,7 +441,8 @@ export function handleExtractReferences(args: unknown, _config: ServerConfig): T
     };
   } catch (error) {
     throw new Error(
-      `Failed to extract references from file: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to extract references from file: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
     );
   }
 }
@@ -498,7 +499,8 @@ export function handleValidateReferences(
     };
   } catch (error) {
     throw new Error(
-      `Failed to validate references: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to validate references: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
     );
   }
 }

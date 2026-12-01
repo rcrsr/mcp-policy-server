@@ -18,10 +18,10 @@ import * as fs from 'fs';
 import { DigestOptions, runHook } from './hook-runner.js';
 
 interface ParsedArgs {
-  configPath?: string;
+  configPath?: string | undefined;
   agentsDirs: string[];
-  debugFile?: string;
-  mode?: 'full' | 'digest';
+  debugFile?: string | undefined;
+  mode?: 'full' | 'digest' | undefined;
   digest: Partial<DigestOptions>;
 }
 
@@ -74,6 +74,35 @@ $CLAUDE_PROJECT_DIR, enabling zero-config setup for end users.
 Note: 'policy-fetch' is supported as an alias for backwards compatibility.
 `;
 
+/** Exit with an error unless the flag has a value. */
+function requireAny(flag: string, value: string | undefined): string {
+  if (value === undefined) {
+    console.error(`Error: ${flag} requires a value`);
+    process.exit(1);
+  }
+  return value;
+}
+
+/** Parse a positive integer digest option, exiting on invalid input. */
+function requireNumber(flag: string, knob: string, value: string | undefined): number {
+  const raw = requireAny(flag, value);
+  const parsed = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || (knob === 'depth' && parsed < 2)) {
+    console.error(`Error: --digest-${knob} requires a positive integer`);
+    process.exit(1);
+  }
+  return parsed;
+}
+
+/** Exit with an error unless the flag has a non-empty path argument. */
+function requireValue(flag: string, value: string | undefined): string {
+  if (!value) {
+    console.error(`Error: ${flag} requires a path argument`);
+    process.exit(1);
+  }
+  return value;
+}
+
 /**
  * Parse command line arguments
  */
@@ -89,34 +118,9 @@ function parseArgs(args: string[]): ParsedArgs {
   let mode: 'full' | 'digest' | undefined;
   const digest: Partial<DigestOptions> = {};
 
-  const requireAny = (flag: string, value: string | undefined): string => {
-    if (value === undefined) {
-      console.error(`Error: ${flag} requires a value`);
-      process.exit(1);
-    }
-    return value;
-  };
-
-  const requireNumber = (flag: string, knob: string, value: string | undefined): number => {
-    const raw = requireAny(flag, value);
-    const parsed = /^\d+$/.test(raw) ? Number(raw) : NaN;
-    if (!Number.isSafeInteger(parsed) || parsed < 1 || (knob === 'depth' && parsed < 2)) {
-      console.error(`Error: --digest-${knob} requires a positive integer`);
-      process.exit(1);
-    }
-    return parsed;
-  };
-
-  const requireValue = (flag: string, value: string | undefined): string => {
-    if (!value) {
-      console.error(`Error: ${flag} requires a path argument`);
-      process.exit(1);
-    }
-    return value;
-  };
-
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
+    if (arg === undefined) break;
 
     if (arg === '--hook') {
       // Accepted for backwards compat; hook mode is implied

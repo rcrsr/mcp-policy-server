@@ -31,8 +31,15 @@ const CONFIG: ServerConfig = {
 };
 
 function textOf(result: unknown): string {
-  const blocks = (result as { content: Array<{ type: string; text: string }> }).content;
-  return blocks.map((b) => b.text).join('');
+  if (
+    typeof result !== 'object' ||
+    result === null ||
+    !('content' in result) ||
+    !Array.isArray(result.content)
+  ) {
+    throw new Error('Unexpected tool result shape');
+  }
+  return result.content.map((block: { text: string }) => block.text).join('');
 }
 
 describe('MCP server', () => {
@@ -72,7 +79,7 @@ describe('MCP server', () => {
       'list_sources',
     ]);
     expect(tools).toEqual(TOOL_DEFINITIONS);
-    expect(tools[0].inputSchema.required).toEqual(['sections']);
+    expect(tools[0]?.inputSchema.required).toEqual(['sections']);
   });
 
   it('lists the auto-fetch prompt', async () => {
@@ -134,7 +141,9 @@ describe('MCP server', () => {
   it('serves the auto-fetch prompt listing indexed prefixes', async () => {
     const result = await client.getPrompt({ name: 'auto-fetch' });
     expect(result).toEqual(buildAutoFetchPrompt(indexState));
-    const text = (result.messages[0].content as { text: string }).text;
+    const content = result.messages[0]?.content;
+    expect(content?.type).toBe('text');
+    const text = content?.type === 'text' ? content.text : '';
     expect(text).toContain('- **§APP.N**');
     expect(text).toContain('- **§TEST.N**');
     expect(text).not.toContain('§DUP');

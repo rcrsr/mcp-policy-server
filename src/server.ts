@@ -230,7 +230,7 @@ export function createServer(config: ServerConfig, indexState: IndexState): Serv
       if (error instanceof Error) {
         throw error;
       }
-      throw new Error(`Tool execution failed: ${String(error)}`);
+      throw new Error(`Tool execution failed: ${String(error)}`, { cause: error });
     }
   });
 

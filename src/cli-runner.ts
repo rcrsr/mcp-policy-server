@@ -42,6 +42,13 @@ export const SUBCOMMANDS: readonly Subcommand[] = [
 ];
 
 /**
+ * Type guard for Subcommand
+ */
+function isSubcommand(value: string | undefined): value is Subcommand {
+  return SUBCOMMANDS.some((name) => name === value);
+}
+
+/**
  * Outcome of a CLI invocation
  */
 export interface CliResult {
@@ -230,7 +237,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     return { kind: 'help', exitCode: 0 };
   }
 
-  if (!SUBCOMMANDS.includes(subcommandArg as Subcommand)) {
+  if (!isSubcommand(subcommandArg)) {
     if (argv.includes('--help') || argv.includes('-h')) {
       return { kind: 'help', exitCode: 0 };
     }
@@ -240,13 +247,14 @@ export function parseArgs(argv: string[]): ParsedArgs {
     };
   }
 
-  const subcommand = subcommandArg as Subcommand;
+  const subcommand = subcommandArg;
   const remaining = argv.slice(1);
   let configPath: string | undefined;
   const positional: string[] = [];
 
   for (let i = 0; i < remaining.length; i++) {
     const arg = remaining[i];
+    if (arg === undefined) break;
 
     if (arg === '--config' || arg === '-c') {
       configPath = remaining[++i];
@@ -262,7 +270,12 @@ export function parseArgs(argv: string[]): ParsedArgs {
     }
   }
 
-  return { kind: 'run', subcommand, args: positional, configPath };
+  return {
+    kind: 'run',
+    subcommand,
+    args: positional,
+    ...(configPath !== undefined && { configPath }),
+  };
 }
 
 function ok(stdout: string): CliResult {
@@ -301,7 +314,8 @@ function resolveExistingFile(
 }
 
 function fetchPolicies(args: string[], configPath: string | undefined, cwd: string): CliResult {
-  if (args.length === 0) {
+  const target = args[0];
+  if (target === undefined) {
     return usageError('fetch-policies', 'fetch-policies requires a file argument or § references');
   }
 
@@ -314,7 +328,7 @@ function fetchPolicies(args: string[], configPath: string | undefined, cwd: stri
     return usageError('fetch-policies', 'fetch-policies accepts § references or a file, not both');
   }
 
-  const resolved = resolveExistingFile(args[0], cwd);
+  const resolved = resolveExistingFile(target, cwd);
   if (!resolved.ok) return resolved.result;
 
   const content = fs.readFileSync(resolved.filePath, 'utf8');
@@ -345,11 +359,12 @@ function validate(args: string[], configPath: string | undefined): CliResult {
 }
 
 function extract(args: string[], cwd: string): CliResult {
-  if (args.length === 0) {
+  const target = args[0];
+  if (target === undefined) {
     return usageError('extract-references', 'extract-references requires a file argument');
   }
 
-  const resolved = resolveExistingFile(args[0], cwd);
+  const resolved = resolveExistingFile(target, cwd);
   if (!resolved.ok) return resolved.result;
 
   const content = fs.readFileSync(resolved.filePath, 'utf8');
@@ -392,17 +407,18 @@ function resolve(args: string[], configPath: string | undefined): CliResult {
 }
 
 function check(args: string[], cwd: string): CliResult {
-  if (args.length === 0) {
+  const target = args[0];
+  if (target === undefined) {
     return usageError('check', 'check requires a file argument');
   }
 
-  const resolved = resolveExistingFile(args[0], cwd);
+  const resolved = resolveExistingFile(target, cwd);
   if (!resolved.ok) return resolved.result;
 
   const result = checkPolicyFile(resolved.filePath);
   return {
     exitCode: result.valid ? 0 : 1,
-    stdout: formatCheckResult(result, args[0]) + '\n',
+    stdout: formatCheckResult(result, target) + '\n',
     stderr: '',
   };
 }
@@ -444,6 +460,10 @@ export function runCli(argv: string[], cwd: string = process.cwd()): CliResult {
         return resolve(args, configPath);
       case 'check':
         return check(args, cwd);
+      default: {
+        const unreachable: never = subcommand;
+        return fail(`Error: Unknown subcommand: ${String(unreachable)}`);
+      }
     }
   } catch (error) {
     return fail(`Error: ${error instanceof Error ? error.message : String(error)}`);

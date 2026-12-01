@@ -48,8 +48,9 @@ const SECTION_PREFIX_PATTERN = /^§([A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*)\./;
 export function expandSectionsWithIndex(sections: string[], index: SectionIndex): string[] {
   return sections.flatMap((s) => {
     const prefixMatch = s.match(PREFIX_ONLY_PATTERN);
-    if (prefixMatch) {
-      return expandPrefixWithIndex(prefixMatch[1], index);
+    const prefix = prefixMatch?.[1];
+    if (prefix !== undefined) {
+      return expandPrefixWithIndex(prefix, index);
     }
     return expandRange(s);
   });
@@ -74,7 +75,7 @@ export function expandSectionsWithIndex(sections: string[], index: SectionIndex)
 export function extractReferences(content: string): SectionNotation[] {
   const references = findEmbeddedReferences(content);
   const expanded = references.flatMap((ref) => expandRange(ref));
-  return Array.from(new Set(expanded)).sort();
+  return Array.from(new Set(expanded)).toSorted();
 }
 
 /**
@@ -135,10 +136,10 @@ export function resolvePolicyInventory(
 ): InventorySection[] {
   const deduped = dedupeSupersededReferences(references, onSuperseded);
   const expanded = expandSectionsWithIndex(deduped, index);
-  const unique = Array.from(new Set(expanded)).sort() as SectionNotation[];
+  const unique = Array.from(new Set(expanded)).toSorted();
   const gathered = gatherSectionsWithIndex(unique, index, baseDir);
   const inventory: InventorySection[] = [];
-  for (const id of sortSections(Array.from(gathered.keys()) as SectionNotation[])) {
+  for (const id of sortSections(Array.from(gathered.keys()))) {
     const section = gathered.get(id);
     if (section) {
       inventory.push({ ...section, id });
@@ -258,7 +259,7 @@ export function listPrefixes(index: SectionIndex): string[] {
       prefixes.add(prefix);
     }
   }
-  return Array.from(prefixes).sort();
+  return Array.from(prefixes).toSorted();
 }
 
 /**

@@ -381,7 +381,10 @@ describe('cli-runner', () => {
       expect(result.exitCode).toBe(1);
       const parsed = JSON.parse(result.stdout);
       expect(parsed.valid).toBe(false);
-      expect([...parsed.invalid].sort()).toEqual(['§DUP.1', '§DUP.3']);
+      expect([...parsed.invalid].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual([
+        '§DUP.1',
+        '§DUP.3',
+      ]);
       expect(
         parsed.details.some((d: string) => d.startsWith('§DUP.1: Found in multiple files'))
       ).toBe(true);
